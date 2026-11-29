@@ -147,6 +147,7 @@ static struct {
 
     UCHAR clickbutton;
     UCHAR resizable;
+    UCHAR actionbutton; // Button that started the move/resize
     struct {
         UCHAR maximized;
         UCHAR fullscreen;
@@ -2613,6 +2614,22 @@ static int ActionKill(HWND hwnd)
 
     return 1;
 }
+
+// Open folder location of a specific exe from the hwnd.
+static void ActionRevealExe(HWND hwnd)
+{
+    if (isClassName(hwnd, TEXT("Ghost"))) {
+        hwnd = HungWindowFromGhostWindowL(hwnd);
+        if (!hwnd) {
+            return;
+        }
+    }
+    TCHAR exe_path[MAX_PATH];
+    if (GetWindowProgNameFullPath(hwnd, exe_path, ARR_SZ(exe_path))) {
+        ShowFileLocationInExplorer(exe_path);
+    }
+}
+
 // Try harder to actually set the window foreground.
 static void ReallySetForegroundWindow(HWND hwnd)
 {
@@ -4925,6 +4942,7 @@ static void SClickActions(HWND hwnd, action_t action)
     case AC_KILL:        ActionKill(hwnd); break;
     case AC_PAUSE:       ActionPause(hwnd, 1); break;
     case AC_RESUME:      ActionPause(hwnd, 0); break;
+    case AC_REVEALEXE:   ActionRevealExe(hwnd); break;
     case AC_ROLL:        RollWindow(hwnd, action.fl == ACFL_UP ? +120 : action.fl == ACFL_DOWN ? -120 : 0); break;
     case AC_MAXHV:       MaximizeHV(hwnd, state.shift); break;
     case AC_MINALL:      MinimizeAllOtherWindows(hwnd, state.shift); break;
@@ -5155,6 +5173,7 @@ static int init_movement_and_actions(POINT pt, HWND hwnd, action_t action, int b
 
         // Set action statte.
         state.action = action; // MOVE OR RESIZE
+        state.actionbutton = button;
         state.moving = 0;
         // Wether or not we will use the zones
         state.usezones = ((conf.UseZones&9) == 9)^state.shift;
@@ -5649,6 +5668,14 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam)
             //LOGA("forwarded BT%d mouse up", button);
             return CALLNEXTHOOK;
         } else if (state.blockmouseup) {
+            if (state.action.ac && button == state.actionbutton) {
+                // The button that started the move/resize was released
+                // before the combo button (ex: Hotclick pressed again while
+                // dragging). Finish the movement now and keep blockmouseup
+                // for the combo button, otherwise we get stuck in drag mode.
+                FinishMovementAsync();
+                return 1;
+            }
             state.blockmouseup--;
             if(!state.blockmouseup && !state.action.ac && !state.alt)
                 UnhookMouseOnly(); // We no longer need the hook.
@@ -6348,7 +6375,7 @@ __declspec(dllexport) void WINAPI Unload(void)
     // UnKook keyboard.
     if (g_keyhook) {
         BOOL ret = UnhookWindowsHookEx(g_keyhook);
-        LOG("UnhookWindowsHookEx(%x) -> %d", (unsigned)g_keyhook, (int)ret);
+        LOG("UnhookWindowsHookEx(%x) -> %d", (unsigned)(LPARAM)g_keyhook, (int)ret);
     }
     g_keyhook = NULL;
 
@@ -6482,7 +6509,7 @@ static void readblacklist(const TCHAR *section, blacklist_t *blacklist, const ch
         blacklist->items = newitem;
 
         // Store item
-        LOG( "%ls:%ls|%ls", exenm, title, klass);
+        LOG( "%s:%s|%s", exenm, title, klass);
         blacklist->items[blacklist->length].exename = exenm;
         blacklist->items[blacklist->length].title = title;
         blacklist->items[blacklist->length].classname = klass;

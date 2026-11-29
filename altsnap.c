@@ -169,6 +169,7 @@ void ShowSClickMenu(HWND hwnd, LPARAM param)
         { AC_CLOSE,       MF_STRING,          L10NIDX(InputActionClose) },
         { 0,              MF_SEPARATOR, -1 }, /* ------------------------ */
         { AC_KILL,        MF_STRING,          L10NIDX(InputActionKill) },
+        { AC_REVEALEXE,   MF_STRING,          L10NIDX(InputActionRevealExe) },
         { 0,              MF_SEPARATOR, -1 }, /* ------------------------ */
         { AC_MOVEONOFF,   CHK(LP_MOVEONOFF),  L10NIDX(InputActionMoveOnOff) },
         { 0,              MF_SEPARATOR, -1 }, /* ------------------------ */
@@ -571,6 +572,21 @@ int WINAPI tWinMain(HINSTANCE hInst, HINSTANCE hPrevInstance, TCHAR *params, int
         } else {
             LOG("No Elevation requested");
         }
+    }
+
+    // Elevate AltSnap if [Performance]: ProcessPriority.
+    {
+        static const WORD pp_table[] = {
+            REALTIME_PRIORITY_CLASS,
+            HIGH_PRIORITY_CLASS,
+            ABOVE_NORMAL_PRIORITY_CLASS,
+            NORMAL_PRIORITY_CLASS,
+            BELOW_NORMAL_PRIORITY_CLASS,
+            IDLE_PRIORITY_CLASS
+        };
+        int process_priority = GetPrivateProfileInt(TEXT("Performance"), TEXT("ProcessPriority"), 3, inipath);
+        if (0 < process_priority && process_priority <= (int)ARR_SZ(pp_table))
+            SetPriorityClass(GetCurrentProcess(), pp_table[process_priority-1]);
     }
     // Language
     UpdateLanguage(); LOG("Language updated");
