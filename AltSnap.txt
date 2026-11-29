@@ -1,7 +1,7 @@
 *=========================================================================*
 *            ALTSNAP for Windows NT4/2000/XP/Vista/7/8.x/10/11            *
 *  Modified by Raymond Gillibert from original AltDrag by Stefan Sundin   *
-*                    release 1.8.1 (November 29, 2026)                    *
+*                    release 1.9.0 (November 29, 2026)                    *
 *-------------------------------------------------------------------------*
 * Download MEGA: https://mega.nz/folder/mW5ExCCT#gI8DQICICk-y4FIjxaqtGg   *
 * Download GitHub: https://github.com/RamonUnch/AltSnap/releases/         *
@@ -183,6 +183,29 @@ Note that this version has some more feature.
 
 ===========================================================================
 == CHANGELOG ==
+
+== AltSnap 1.9.0 ==
+
+ + Merged the upstream RamonUnch/AltSnap updates (main up to 0ecc387).
+
+ + New action "Show program in Explorer": opens the folder of the program
+   that owns the window and selects its executable. It can be assigned to
+   mouse buttons, hotclicks, keyboard shortcuts and the action menu like
+   any other action.
+
+ + New [Performance] option ProcessPriority to set the priority class of
+   the AltSnap process. 0 = disabled, 1 = Realtime, 2 = High,
+   3 = AboveNormal (default), 4 = Normal, 5 = BelowNormal, 6 = Idle.
+
+ + Fix a stuck drag when the click button is pressed again while a window
+   is already being moved or resized.
+
+ + Added 128x128 icon variants.
+
+ + The new action is translated in Simplified Chinese.
+
+ + Build: the x64, db and arm64 makefiles now link shell32 for hooks.dll,
+   which the new "Show program in Explorer" action needs.
 
 == AltSnap 1.8.1 ==
 
