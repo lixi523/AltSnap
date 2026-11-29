@@ -2531,6 +2531,29 @@ static const optlst_t collect_optlst[] = {
     { IDC_COLLECT_ENABLED, T_BOL, 0, TEXT("TrayCollect"), "Enabled", (void *)0 },
 };
 
+/* A pasted path ("C:\dir\app.exe") or a [Blacklist]-style entry
+ * ("app.exe:title" / "app.exe|class") must not reach the ini: [TrayCollect]
+ * Processes is parsed with the [Blacklist] syntax, so "C:" would become
+ * exe "C" plus a title, which never matches a window. Keep the name only. */
+static void CollectNormalizeExeName(TCHAR *name)
+{
+    TCHAR *p, *base = name;
+
+    for (p = name; *p; p++) {
+        if (*p == TEXT('\\') || *p == TEXT('/'))
+            base = p + 1;
+    }
+    for (p = base; *p; p++) {
+        if (*p == TEXT(':') || *p == TEXT('|')) {
+            *p = TEXT('\0');
+            break;
+        }
+    }
+    if (base != name) {
+        for (p = name; (*p = *base) != TEXT('\0'); p++, base++);
+    }
+}
+
 static void CollectPageAddItem(HWND list, const TCHAR *name, int checked)
 {
     LVITEM lvi;
@@ -2645,6 +2668,7 @@ static INT_PTR CALLBACK CollectPageDialogProc(HWND hwnd, UINT msg, WPARAM wParam
             if (id == IDC_COLLECT_ADD) {
                 TCHAR name[MAX_PATH] = {0};
                 GetDlgItemText(hwnd, IDC_COLLECT_EDIT, name, ARR_SZ(name));
+                CollectNormalizeExeName(name);
                 if (name[0]) {
                     CollectPageAddItem(list, name, 1);
                     SetDlgItemText(hwnd, IDC_COLLECT_EDIT, TEXT(""));

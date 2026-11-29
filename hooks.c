@@ -2762,18 +2762,23 @@ LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam)
     if (vkey == VK_SCROLL) PostMessage(g_mainhwnd, WM_UPDATETRAY, 0, 0);
     if (ScrollLockState()) return CallNextHookEx(NULL, nCode, wParam, lParam);
 
-    /* Alt+F4 on a "collect to tray" application: swallow, collect.
-     * LLKHF_ALTDOWN is the per-event truth; GetKeyState() is only a fallback. */
+    /* Alt+F4 on a "collect to tray" application: swallow the key, collect once
+     * on DOWN only. LLKHF_ALTDOWN is the per-event truth; GetKeyState() is
+     * only a fallback. */
     if (CollectList.length
-    && (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN || wParam == WM_SYSKEYUP)
+    && (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN
+     || wParam == WM_KEYUP   || wParam == WM_SYSKEYUP)
     && vkey == VK_F4
     && ((kbh->flags & LLKHF_ALTDOWN) || (GetKeyState(VK_MENU) & 0x8000))) {
         TCHAR collect_exe[MAX_PATH] = {0};
         HWND collect_hwnd = GetAncestor(GetForegroundWindow(), GA_ROOT);
+        /* Empty title/class, never NULL: blacklisted_from_names() dereferences
+         * them as soon as one entry carries a title (a pasted path parses as
+         * exe "C" + title). [TrayCollect] stores exe names only. */
         if (collect_hwnd
         && GetWindowProgName(collect_hwnd, collect_exe, ARR_SZ(collect_exe))
-        && blacklisted_from_names(&CollectList, collect_exe, NULL, NULL)) {
-            if (wParam != WM_SYSKEYUP)
+        && blacklisted_from_names(&CollectList, collect_exe, TEXT(""), TEXT(""))) {
+            if (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN)
                 PostMessage(g_mainhwnd, WM_TRAYCOLLECT, (WPARAM)collect_hwnd, 0);
             return 1;
         }
@@ -5479,8 +5484,9 @@ static int collect_close_click(POINT pt, int is_up)
         TCHAR exe[MAX_PATH] = {0};
         cached_hwnd = root;
         cached_hit = 0;
+        /* Empty title/class, never NULL (see the Alt+F4 branch above). */
         if (GetWindowProgName(root, exe, ARR_SZ(exe)))
-            cached_hit = blacklisted_from_names(&CollectList, exe, NULL, NULL);
+            cached_hit = blacklisted_from_names(&CollectList, exe, TEXT(""), TEXT(""));
     }
     if (!cached_hit) { pending_hwnd = NULL; return 0; }
     if (HitTestTimeoutL(hwnd, MAKELPARAM(pt.x, pt.y)) != HTCLOSE) {

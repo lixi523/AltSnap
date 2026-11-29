@@ -176,8 +176,14 @@ static void CollectWindow(HWND hwnd)
     if (!hwnd || !IsWindow(hwnd)) return;
     i = CollectFindIndex(hwnd);
     if (i < 0) {
-        if (collect_count >= COLLECT_MAX) return;      /* do not swallow the click */
-        if (!GetWindowProgName(hwnd, exe, ARR_SZ(exe))) return;
+        /* The click/key was already swallowed by hooks.dll, so a silent
+         * return would leave a window the user can neither see nor close:
+         * honour the close instead. */
+        if (collect_count >= COLLECT_MAX
+        || !GetWindowProgName(hwnd, exe, ARR_SZ(exe))) {
+            PostMessage(hwnd, WM_CLOSE, 0, 0);
+            return;
+        }
     }
 
     ShowWindow(hwnd, SW_HIDE);
@@ -209,8 +215,9 @@ static void CollectWindow(HWND hwnd)
         Sleep(100);
     }
     if (i >= 3) {
-        /* No icon: undo the hide so the window is not lost. */
+        /* No icon means no way back to the window: honour the close. */
         ShowWindow(hwnd, SW_SHOW);
+        PostMessage(hwnd, WM_CLOSE, 0, 0);
         return;
     }
     collect_count++;
