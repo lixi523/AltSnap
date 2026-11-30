@@ -418,6 +418,7 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
         UnhookSystem();
         RemoveTray();
         CollectShutdown();
+        DeepSeekShutdown();
         PostQuitMessage(0);
     } else if (msg == WM_LBUTTONDOWN || msg == WM_MBUTTONDOWN || msg == WM_RBUTTONDOWN) {
         // Hide cursorwnd if clicked on, this might happen if
@@ -636,6 +637,9 @@ int WINAPI tWinMain(HINSTANCE hInst, HINSTANCE hPrevInstance, TCHAR *params, int
     // DeepSeek hotkey lives on the exe side so it survives the hook DLL being
     // unloaded; register it once everything else is up.
     DeepSeekRefreshHotkey();
+
+    // Warm up the DeepSeek window in the background, hidden.
+    DeepSeekPreload();
 
     // Keep-screen-awake feature: load [Awake] config and start timers
     AwakeInit();

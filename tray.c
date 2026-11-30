@@ -370,6 +370,39 @@ static void DeepSeekRefreshHotkey(void)
         LOG("DeepSeek: RegisterHotKey failed");
 }
 
+// AltSnap starts pake hidden so the first hotkey press does not wait for the
+// webview to load. If it is already running (e.g. AltSnap was restarted), leave
+// it alone: launching again would only reach its single-instance handler.
+static void DeepSeekPreload(void)
+{
+    if (DeepSeekFindWindow())
+        return;
+    DeepSeekLaunch(1);
+}
+
+// AltSnap is going away, and with it the hotkey: a hidden pake process would be
+// unreachable afterwards (no tray icon, no title bar). End it so nothing is
+// left behind.
+static void DeepSeekShutdown(void)
+{
+    HWND hwnd = DeepSeekFindWindow();
+    DWORD pid = 0;
+    HANDLE proc;
+    if (!hwnd)
+        return;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (!pid)
+        return;
+    proc = OpenProcess(PROCESS_TERMINATE, FALSE, pid);
+    if (!proc) {
+        LOG("DeepSeek: OpenProcess failed");
+        return;
+    }
+    if (!TerminateProcess(proc, 0))
+        LOG("DeepSeek: TerminateProcess failed");
+    CloseHandle(proc);
+}
+
 // Tray entry: jump straight to this action's shortcut row in the config
 // dialog's Keyboard page. The ini key is created (with the Ctrl+Alt+D default)
 // when it is still missing, so the hotkey is usable without recording anything.
