@@ -5,8 +5,8 @@
 #define IDC_STATIC (-1)
 #endif
 
-#define VERSIONRC     1,9,0,0
-#define APP_VERSION  "1.9.0"
+#define VERSIONRC     1,9,1,0
+#define APP_VERSION  "1.9.1"
 
 #define APP_ICON                         101
 #define TRAY_OFF                         102

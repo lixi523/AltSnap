@@ -1,7 +1,7 @@
 *=========================================================================*
 *            ALTSNAP for Windows NT4/2000/XP/Vista/7/8.x/10/11            *
 *  Modified by Raymond Gillibert from original AltDrag by Stefan Sundin   *
-*                    release 1.9.0 (November 29, 2026)                    *
+*                    release 1.9.1 (November 30, 2026)                    *
 *-------------------------------------------------------------------------*
 * Download MEGA: https://mega.nz/folder/mW5ExCCT#gI8DQICICk-y4FIjxaqtGg   *
 * Download GitHub: https://github.com/RamonUnch/AltSnap/releases/         *
@@ -183,6 +183,26 @@ Note that this version has some more feature.
 
 ===========================================================================
 == CHANGELOG ==
+
+== AltSnap 1.9.1 ==
+
+ + New tray entry "DeepSeek": jumps straight to the DeepSeek row of the
+   Keyboard page, where its global shortcut is recorded. The entry drives a
+   Pake-packaged DeepSeek window (pake-deepseek.exe) that must sit in the
+   same folder as AltSnap.exe.
+
+ + The DeepSeek shortcut is registered by AltSnap.exe itself (hotkey id
+   0xC100) instead of the hook DLL, so disabling or suspending AltSnap does
+   not take it away, and it is skipped by the hook DLL because the action
+   name is not in the action map. Pressing it toggles the window: visible
+   hides it, hidden or minimized shows it, and a missing process is
+   launched. Default is Shift+D, stored as [KBShortcuts] DeepSeek=1092.
+
+ + AltSnap now preloads pake-deepseek.exe hidden at startup and puts it in
+   a kill-on-close job object, so the helper never outlives AltSnap, not
+   even after a crash. That side requires a pake-deepseek build started
+   with --start-hidden and without its own tray icon, global shortcut or
+   autostart entry.
 
 == AltSnap 1.9.0 ==
 
