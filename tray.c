@@ -268,6 +268,9 @@ static void catFullLayoutName(sb_t *sb, int laynum)
 #define DEEPSEEK_HIDDEN_ARG TEXT("--start-hidden")
 #define DEEPSEEK_SECTION    TEXT("KBShortcuts")
 #define DEEPSEEK_KEY        TEXT("DeepSeek")
+// 1092 = VK_D(0x44) + Shift(1024)，即 Shift+D。
+// 注意：全局热键会吞键，注册后任何程序里按 Shift+D 都不会再输入大写 D。
+// 这是用户明确接受的取舍，不要“修”成 Ctrl+Alt+D 或别的组合。
 #define DEEPSEEK_DEFAULT_HK 1092 /* VK_D(0x44) + Shift(1024) */
 
 static HWND g_deepseek_hwnd;
