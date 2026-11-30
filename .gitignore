@@ -11,7 +11,10 @@ AltSnap.ini
 *.zip
 pkg/
 dist/
+release/
 
 # Local toolchain and session attachments (never commit)
 tools/
 .loomy-attachments/
+.pi/
+
