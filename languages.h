@@ -49,6 +49,7 @@ struct langinfoitem {
   LNGVALUE(AwakeMenuDisable, TEXT("Stop kee&ping screen awake"), NULL) \
   LNGVALUE(MenuExit,         TEXT("E&xit"), NULL) \
   /* DeepSeek */ \
+  LNGVALUE(MenuDeepSeek,     TEXT("&DeepSeek"), NULL) \
   LNGVALUE(DeepSeekAppNotFound, TEXT("pake-deepseek.exe not found next to AltSnap.exe: "), NULL) \
   /* Config Title and Tabs */ \
   LNGVALUE(ConfigTitle, APP_NAME TEXT(" Configuration"), NULL) \

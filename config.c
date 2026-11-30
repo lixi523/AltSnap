@@ -1333,10 +1333,13 @@ static INT_PTR CALLBACK AdvancedActionDlgProc(HWND hwnd, UINT msg, WPARAM wp, LP
 }
 
 /////////////////////////////////////////////////////////////////////////////
+// 当前正在编辑的动作快捷键下标。托盘「DeepSeek」项会先置 g_preselect_shortcut，
+// 页面激活时按名字找到对应行并改选到这里。
+static int edit_shortcut_idx = 0;
+
 static INT_PTR CALLBACK KeyboardPageDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     static int have_to_apply = 0;
-    static int edit_shortcut_idx = 0;
     // Hotkeys
     static const struct hk_struct hotkeys[] = {
         { IDC_LEFTALT,     VK_LMENU    },
@@ -1593,6 +1596,13 @@ static INT_PTR CALLBACK KeyboardPageDialogProc(HWND hwnd, UINT msg, WPARAM wPara
                     CB_AddString(control, p);
                     p = pp+1;
                 }
+            }
+            if (g_preselect_shortcut) {
+                int idx = (int)SendMessage(GetDlgItem(hwnd, IDC_SHORTCUTS_AC), CB_FINDSTRINGEXACT
+                                          , (WPARAM)-1, (LPARAM)g_preselect_shortcut);
+                if (idx >= 0)
+                    edit_shortcut_idx = idx;
+                g_preselect_shortcut = NULL;
             }
             CB_SetCurSel(GetDlgItem(hwnd, IDC_SHORTCUTS_AC), edit_shortcut_idx);
             EnableDlgItem(hwnd, IDC_SHORTCUTS_SET, 0);

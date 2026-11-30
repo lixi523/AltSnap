@@ -370,6 +370,20 @@ static void DeepSeekRefreshHotkey(void)
         LOG("DeepSeek: RegisterHotKey failed");
 }
 
+// Tray entry: jump straight to this action's shortcut row in the config
+// dialog's Keyboard page. The ini key is created (with the Ctrl+Alt+D default)
+// when it is still missing, so the hotkey is usable without recording anything.
+static void DeepSeekSetShortcut(HWND hwnd)
+{
+    TCHAR txt[16];
+    if (!GetPrivateProfileString(DEEPSEEK_SECTION, DEEPSEEK_KEY, TEXT(""), txt, ARR_SZ(txt), inipath)) {
+        WritePrivateProfileString(DEEPSEEK_SECTION, DEEPSEEK_KEY, Uint2lStr(txt, DEEPSEEK_DEFAULT_HK), inipath);
+        DeepSeekRefreshHotkey();
+    }
+    g_preselect_shortcut = DEEPSEEK_KEY;
+    SendMessage(hwnd, WM_OPENCONFIG, 2, 0); // 2 = Keyboard page (IDD_KBPAGE)
+}
+
 /////////////////////////////////////////////////////////////////////////////
 static void ShowContextMenu(HWND hwnd)
 {
@@ -384,6 +398,8 @@ static void ShowContextMenu(HWND hwnd)
         InsertMenu(menu, -1, elevated?MF_BYPOSITION|MF_GRAYED:MF_BYPOSITION
                  , CMD_ELEVATE, (elevated? l10n->GeneralElevated: l10n->GeneralElevate));
 
+    AppendMenu(menu, MF_SEPARATOR, 0, NULL);
+    AppendMenu(menu, MF_STRING, CMD_DEEPSEEK_SETSHORTCUT, l10n->MenuDeepSeek);
     AppendMenu(menu, MF_SEPARATOR, 0, NULL);
     AppendMenu(menu, MF_STRING, CMD_CONFIG, l10n->MenuConfigure);
     AppendMenu(menu, MF_STRING, CMD_ABOUT, l10n->MenuAbout);

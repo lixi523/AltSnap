@@ -14,6 +14,9 @@ static HWND g_hwnd = NULL;
 static UINT WM_TASKBARCREATED = 0;
 static TCHAR inipath[MAX_PATH];
 
+// config.c 键盘页要预选的动作快捷键名；tray.c 设置后配置页激活时消费一次。
+static const TCHAR *g_preselect_shortcut = NULL;
+
 static WNDPROC G_HooksWinPorc = NULL;
 
 // Cool stuff
@@ -357,6 +360,8 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
             RemoveTray();
         } else if (wmId == CMD_ELEVATE) {
            ElevateNow(0);
+        } else if (wmId == CMD_DEEPSEEK_SETSHORTCUT) {
+            DeepSeekSetShortcut(hwnd);
         } else if (wmId == CMD_CONFIG) {
             SendMessage(hwnd, WM_OPENCONFIG, 0, 0);
         } else if (wmId == CMD_ABOUT) {
