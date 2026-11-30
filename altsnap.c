@@ -114,11 +114,15 @@ void ToggleState(void)
         // SendMessage(g_hwnd, WM_UPDATESETTINGS, 0, 0);
         HookSystem();
     }
+    // Toggling is the documented way to refresh the ini file, so re-read the
+    // DeepSeek hotkey here as well (it is not owned by hooks.dll).
+    DeepSeekRefreshHotkey();
 }
 /////////////////////////////////////////////////////////////////////////////
 static void UpdateSettings(void)
 {
     //PostMessage(g_hwnd, WM_UPDATESETTINGS, 0, 0);
+    DeepSeekRefreshHotkey(); // outside the ENABLED() test: works while paused too
     if (ENABLED()) {
         UnhookSystem();
         HookSystem();
@@ -425,6 +429,12 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
                 G_HooksWinPorc(hwnd, WM_SETLAYOUTNUM, LayoutNumber, 0);
             }
         }
+    } else if (msg == WM_HOTKEY && wParam == HOTKEY_DEEPSEEK) {
+        // Registered by the exe side, so it survives AltSnap being disabled.
+        // Must be caught here: forwarding it to hooks.dll would be read as an
+        // action index and corrupt the action list lookup.
+        DeepSeekToggle();
+        return 0;
     } else if (msg == WM_HOTKEY || msg == WM_STACKLIST /*|| msg == WM_POWERBROADCAST*/) {
         if (G_HooksWinPorc)
             return G_HooksWinPorc(hwnd, msg, wParam, lParam);
@@ -617,6 +627,10 @@ int WINAPI tWinMain(HINSTANCE hInst, HINSTANCE hPrevInstance, TCHAR *params, int
 
     // Hook system
     HookSystem();
+
+    // DeepSeek hotkey lives on the exe side so it survives the hook DLL being
+    // unloaded; register it once everything else is up.
+    DeepSeekRefreshHotkey();
 
     // Keep-screen-awake feature: load [Awake] config and start timers
     AwakeInit();

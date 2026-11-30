@@ -256,6 +256,121 @@ static void catFullLayoutName(sb_t *sb, int laynum)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+// DeepSeek integration: `pake-deepseek.exe` is expected next to AltSnap.exe.
+//
+// The global hotkey is registered by the exe side (NOT by hooks.dll) so that it
+// keeps working while AltSnap is disabled/suspended: pausing AltSnap unloads
+// hooks.dll and unregisters all of its 0xC001+idx hotkeys, while this one keeps
+// its own id (HOTKEY_DEEPSEEK) registered. The value is stored in the usual
+// [KBShortcuts] section under the name "DeepSeek"; hooks.dll ignores that name
+// because it is not in ACTION_MAP, so the two never fight over the same combo.
+#define DEEPSEEK_EXE        TEXT("pake-deepseek.exe")
+#define DEEPSEEK_HIDDEN_ARG TEXT("--start-hidden")
+#define DEEPSEEK_SECTION    TEXT("KBShortcuts")
+#define DEEPSEEK_KEY        TEXT("DeepSeek")
+#define DEEPSEEK_DEFAULT_HK 836 /* VK_D(0x44) + Alt(256) + Ctrl(512) */
+
+static HWND g_deepseek_hwnd;
+
+// Top level window, no owner, has a caption, and belongs to pake-deepseek.exe.
+// GetWindowProgName reads the exe name of the window's process, so we never
+// send a cross-process message on this path.
+static BOOL CALLBACK DeepSeekEnumProc(HWND hwnd, LPARAM lParam)
+{
+    TCHAR exe[MAX_PATH];
+    (void)lParam;
+    if (GetAncestor(hwnd, GA_ROOT) != hwnd)
+        return TRUE;
+    if (GetWindow(hwnd, GW_OWNER))
+        return TRUE;
+    if (!(GetWindowLongPtr(hwnd, GWL_STYLE) & WS_CAPTION))
+        return TRUE;
+    if (!GetWindowProgName(hwnd, exe, ARR_SZ(exe)))
+        return TRUE;
+    if (lstrcmpi(exe, DEEPSEEK_EXE))
+        return TRUE;
+    g_deepseek_hwnd = hwnd;
+    return FALSE;
+}
+
+static HWND DeepSeekFindWindow(void)
+{
+    g_deepseek_hwnd = NULL;
+    EnumWindows(DeepSeekEnumProc, 0);
+    return g_deepseek_hwnd;
+}
+
+// Expected path of pake-deepseek.exe: AltSnap.exe's directory + file name.
+// Returns 0 when the file is not there, but `path` still holds the expected
+// location so the caller can tell the user where it looked.
+static int DeepSeekExePath(TCHAR *path, size_t len)
+{
+    DWORD ret = GetModuleFileName(NULL, path, (DWORD)len);
+    if (!ret || ret >= len)
+        return 0;
+    PathRemoveFileSpecL(path);
+    lstrcat_s(path, len, TEXT("\\"));
+    lstrcat_s(path, len, DEEPSEEK_EXE);
+    return GetFileAttributes(path) != INVALID_FILE_ATTRIBUTES;
+}
+
+// hidden != 0: background preload (--start-hidden + SW_HIDE, silent on error).
+// hidden == 0: the user pressed the hotkey, so a missing exe is worth a message.
+static void DeepSeekLaunch(int hidden)
+{
+    TCHAR path[MAX_PATH], dir[MAX_PATH], msg[MAX_PATH+160];
+    if (!DeepSeekExePath(path, ARR_SZ(path))) {
+        LOG("DeepSeek: pake-deepseek.exe not found");
+        if (hidden) // do not bother the user while preloading at startup
+            return;
+        lstrcpy_s(msg, ARR_SZ(msg), l10n->DeepSeekAppNotFound);
+        lstrcat_s(msg, ARR_SZ(msg), TEXT(" "));
+        lstrcat_s(msg, ARR_SZ(msg), path);
+        MessageBox(g_hwnd, msg, TEXT(APP_NAMEA), MB_ICONINFORMATION|MB_OK);
+        return;
+    }
+    lstrcpy_s(dir, ARR_SZ(dir), path);
+    PathRemoveFileSpecL(dir);
+    LOG("DeepSeek: launching");
+    ShellExecute(g_hwnd, TEXT("open"), path, hidden? DEEPSEEK_HIDDEN_ARG: NULL, dir
+                , hidden? SW_HIDE: SW_SHOWNORMAL);
+}
+
+// Toggle semantics: a shown window is folded away, anything else is summoned.
+// A missing process is launched visibly.
+static void DeepSeekToggle(void)
+{
+    HWND hwnd = DeepSeekFindWindow();
+    if (!hwnd) {
+        DeepSeekLaunch(0);
+        return;
+    }
+    if (IsWindowVisible(hwnd) && !IsIconic(hwnd)) {
+        LOG("DeepSeek: hiding window");
+        ShowWindow(hwnd, SW_HIDE);
+    } else {
+        LOG("DeepSeek: showing window");
+        ShowWindow(hwnd, SW_RESTORE);
+        SetForegroundWindow(hwnd);
+    }
+}
+
+// (Re)register the exe-side hotkey from [KBShortcuts] DeepSeek. Called at
+// startup, on settings apply, and on AltSnap enable/disable so the ini can be
+// refreshed the documented way. An unset value (0) simply leaves it
+// unregistered; failures are logged because hotkey ownership cannot be probed.
+static void DeepSeekRefreshHotkey(void)
+{
+    WORD hk;
+    UnregisterHotKey(g_hwnd, HOTKEY_DEEPSEEK);
+    hk = (WORD)GetPrivateProfileInt(DEEPSEEK_SECTION, DEEPSEEK_KEY, 0, inipath);
+    if (!LOBYTE(hk) || !HIBYTE(hk)) // both a vk and a modifier are required
+        return;
+    if (!RegisterHotKey(g_hwnd, HOTKEY_DEEPSEEK, HIBYTE(hk), LOBYTE(hk)))
+        LOG("DeepSeek: RegisterHotKey failed");
+}
+
+/////////////////////////////////////////////////////////////////////////////
 static void ShowContextMenu(HWND hwnd)
 {
     POINT pt;

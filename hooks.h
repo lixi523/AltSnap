@@ -40,6 +40,8 @@
 #define CMD_EDITLAYOUT    (430)
 #define CMD_CLOSEZONES    (431)
 #define CMD_AWAKE_TOGGLE  (432)
+#define CMD_DEEPSEEK_SETSHORTCUT (433)    // 托盘菜单项：打开该动作的快捷键设置
+#define HOTKEY_DEEPSEEK          (0xC100) // exe 侧热键 id，避开 hooks 的 0xC001+idx
 
 
 #ifndef LOW_LEVEL_KB_PROC
