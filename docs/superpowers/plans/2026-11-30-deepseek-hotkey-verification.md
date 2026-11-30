@@ -26,6 +26,9 @@ Plan：`docs/superpowers/plans/2026-11-30-deepseek-hotkey-integration.md`
 | `DeepSeek` 未进 `ACTION_MAP` | ✅ `hooks.h` 只有 2 个常量，无动作条目 |
 | `--start-hidden` 两仓库一致 | ✅ `tray.c` 与 `src-tauri/src/lib.rs` 同为 `--start-hidden` |
 | 删除项无残留引用 | ✅ `rg activation_shortcut\|__PAKE_OPEN_SHORTCUT_PANEL__\|toggle_main_window\|...` 无输出 |
+| release 构建产物含新代码 | ✅ `release/AltSnap.exe` 含 `pake-deepseek.exe` 与 `start-hidden` 串；`release/hooks.dll` 不含 `DeepSeek`（hooks 侧未参与） |
+| `--start-hidden` 实测生效 | ✅ 启动 `release\pake-deepseek.exe --start-hidden`：主窗口 `cls=Tauri Window, visible=False`（进程正常起来，无托盘不崩） |
+| 窗口枚举不会误判 | ✅ pake 进程内 `<identifier>-sic`（单实例通信窗）与 `Tao Thread Event Target` 均无 `WS_CAPTION`，主窗口有；IME 窗有 owner。`DeepSeekEnumProc` 只会命中主窗口 |
 
 ## 待人工执行（13 条）
 
