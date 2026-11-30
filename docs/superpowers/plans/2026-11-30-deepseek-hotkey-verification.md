@@ -33,6 +33,7 @@ Plan：`docs/superpowers/plans/2026-11-30-deepseek-hotkey-integration.md`
 | 启动即隐藏预加载（实测） | ✅ 启动 `release\AltSnap.exe` 后 `pake-deepseek.exe` 自动出现，主窗口 `visible=False` |
 | 随 AltSnap 结束（实测） | ✅ **强杀** AltSnap（比正常退出更严苛）后 pake 进程随之消失 → `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 生效 |
 | 点 X 收起（#6 回归） | ✅ 修复后自动化复验：`--start-hidden` 启动 → 外部 `SW_RESTORE` 唤起 → `SC_CLOSE` → 窗口隐藏且进程存活，连续两轮成立 |
+| 关闭拦截的极短竞态（非缺陷） | ✅ 窗口刚创建、`on_window_event` 尚未注册（<~200ms）时投递 `SC_CLOSE` 不会被拦截，进程直接退出；延时 ≥1s 后同样操作即正常隐藏。真人点击无法落入该窗口期，但**自动化脚本若一口气跑「启动 + 点 X」会误判成缺陷** |
 | 窗口枚举不会误判 | ✅ pake 进程内 `<identifier>-sic`（单实例通信窗）与 `Tao Thread Event Target` 均无 `WS_CAPTION`，主窗口有；IME 窗有 owner。`DeepSeekEnumProc` 只会命中主窗口 |
 
 ## 待人工执行（13 条）
