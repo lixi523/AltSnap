@@ -21,7 +21,7 @@
 
 - 托盘菜单新增「DeepSeek」，点击直达该动作的快捷键录制界面。
 - 热键由 **AltSnap.exe 侧**注册，AltSnap 暂停（hooks.dll 卸载）后依然有效。
-- 首次使用即有默认组合 `Ctrl+Alt+D`。
+- 首次使用即有默认组合 `Shift+D`。
 - 全程只有一个托盘图标（AltSnap 自己）；pake 常驻后台但不显示。
 - pake 的旧开机自启项被清除，开机自启统一由 AltSnap 负责。
 
@@ -107,7 +107,9 @@ static void DeepSeekSetShortcut(HWND hwnd);            // 托盘点：默认值 
 就不重复启动。
 
 **退出**：`WM_DESTROY` 分支加 `DeepSeekShutdown();`——找窗口 → `GetWindowThreadProcessId` →
-`OpenProcess(PROCESS_TERMINATE)` → `TerminateProcess`。
+`OpenProcess(PROCESS_TERMINATE)` → `TerminateProcess`；另把 pake 放进一个
+`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 的 Job 对象，AltSnap 以任何方式结束（含崩溃/被强杀）都由系统连带结束它，
+不依赖权限（pake 可能由提权实例拉起）。
 
 **托盘项**：`ShowContextMenu`（当前 `tray.c:273` 那一组之前）
 
@@ -116,7 +118,7 @@ AppendMenu(menu, MF_SEPARATOR, 0, NULL);
 AppendMenu(menu, MF_STRING, CMD_DEEPSEEK_SETSHORTCUT, l10n->MenuDeepSeek);
 ```
 
-**打开设置**：ini 若无 `DeepSeek` 键则写默认值 `836`（`VK_D` 0x44 + Ctrl 512 + Alt 256）→
+**打开设置**：ini 若无 `DeepSeek` 键则写默认值 `1092`（`VK_D` 0x44 + Shift 1024）→
 `DeepSeekRefreshHotkey()`（装好即可用）→ 置 `g_preselect_shortcut = TEXT("DeepSeek")` →
 `SendMessage(hwnd, WM_OPENCONFIG, 2, 0)`。
 
@@ -167,7 +169,7 @@ if (g_preselect_shortcut) {
 ### 5.7 AltSnap.dni
 
 `[KBShortcuts]` 段补 3 行注释：`DeepSeek=` 由托盘菜单「DeepSeek」写入（十进制 VK+修饰键），
-`836` = Ctrl+Alt+D。只加注释，不给默认键值。
+`1092` = Shift+D。只加注释，不给默认键值。
 
 ## 6. pake-deepseek 侧设计
 
@@ -213,7 +215,7 @@ if (g_preselect_shortcut) {
 | 托盘项形态 | 单项「DeepSeek」，点击进快捷键设置；不新增第二个托盘图标 |
 | 关闭行为 | `hide_on_close` 保持 `true`（关=隐藏，热键唤回） |
 | pake 清理深度 | 彻底删除托盘/自带热键/自启开关及其命令、权限、注入面板、单测（仅保留自启项清理函数） |
-| 初始热键 | 默认 `Ctrl+Alt+D`（ini 值 `836`），首次点托盘项时写入 |
+| 初始热键 | 默认 `Shift+D`（ini 值 `1092`），首次点托盘项时写入 |
 | 启动与退出 | AltSnap 启动 → 隐藏预加载 pake；AltSnap 退出 → 结束 pake 进程 |
 | 开机自启 | pake 自启项删除（并在其启动时清理旧值）；要开机启动请用 AltSnap 自带的自启选项 |
 
@@ -240,7 +242,7 @@ pake：见 §6.2/§6.3，净减约 300 行。
 
 4. 把 `pake-deepseek.exe` 放到构建出的 `AltSnap.exe` 同目录，启动 AltSnap：
    pake 进程存在、**无窗口显示、无 pake 托盘图标**。
-5. 托盘右键 →「DeepSeek」→ 配置框停在键盘页且已选中 `DeepSeek`；不录制直接关对话框，按 `Ctrl+Alt+D` 应能用。
+5. 托盘右键 →「DeepSeek」→ 配置框停在键盘页且已选中 `DeepSeek`；不录制直接关对话框，按 `Shift+D` 应能用。
 6. 连按三次热键：唤起 → 收起 → 唤起（预加载后第一次应该是「唤起」而非「启动」）。
 7. 托盘点「禁用」AltSnap 后再按热键：仍然切换（核心验收点）；禁用状态下改组合键也立即可用。
 8. 点窗口 X → 隐藏，热键可唤回。
@@ -251,7 +253,8 @@ pake：见 §6.2/§6.3，净减约 300 行。
 ## 10. 已知限制
 
 1. **AltSnap.exe 退出后热键消失**，且 pake 会被一起结束 —— 这是「统一入口」的自洽代价。
-2. **`TerminateProcess` 是硬杀**：WebView2/Chromium 对非正常退出有容忍，但用户数据目录是否绝对无损未验证。
+2. **结束方式是硬杀**（`TerminateProcess` + Job 兜底）：WebView2/Chromium 对非正常退出有容忍，但用户数据目录是否绝对无损未验证。
+   非 AltSnap 启动的 pake（用户手动运行）不在 Job 里，只能靠 `OpenProcess`；权限不一致时会留下孤儿进程。
 3. **组合键被别的程序占用**时 `RegisterHotKey` 失败只写日志，界面无提示（既有风格）。
 4. **外部 `SW_HIDE` 与 pake 内部状态不同步**：pake 自己的 `is_visible()` 在外部隐藏后可能仍为真 —— 它自己的热键已删除，
    影响面消失；`Resized`→「最小化即隐藏」逻辑保留，需实测确认不被干扰。

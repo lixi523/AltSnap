@@ -268,9 +268,13 @@ static void catFullLayoutName(sb_t *sb, int laynum)
 #define DEEPSEEK_HIDDEN_ARG TEXT("--start-hidden")
 #define DEEPSEEK_SECTION    TEXT("KBShortcuts")
 #define DEEPSEEK_KEY        TEXT("DeepSeek")
-#define DEEPSEEK_DEFAULT_HK 836 /* VK_D(0x44) + Alt(256) + Ctrl(512) */
+#define DEEPSEEK_DEFAULT_HK 1092 /* VK_D(0x44) + Shift(1024) */
 
 static HWND g_deepseek_hwnd;
+// AltSnap 退出时需要连带结束 pake，但不能依赖权限（pake 可能由提权实例拉起，
+// 非提权的 OpenProcess 会失败）。把这个子进程放进一个 KILL_ON_JOB_CLOSE 的 Job：
+// AltSnap 以任何方式结束（正常退出 / 崩溃 / 被强杀）句柄消失，系统就杀掉成员。
+static HANDLE g_deepseek_job;
 
 // Top level window, no owner, has a caption, and belongs to pake-deepseek.exe.
 // GetWindowProgName reads the exe name of the window's process, so we never
@@ -314,11 +318,31 @@ static int DeepSeekExePath(TCHAR *path, size_t len)
     return GetFileAttributes(path) != INVALID_FILE_ATTRIBUTES;
 }
 
+static void DeepSeekJobInit(void)
+{
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION li;
+    if (g_deepseek_job)
+        return;
+    g_deepseek_job = CreateJobObject(NULL, NULL);
+    if (!g_deepseek_job) {
+        LOG("DeepSeek: CreateJobObject failed");
+        return;
+    }
+    mem00(&li, sizeof(li));
+    li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    if (!SetInformationJobObject(g_deepseek_job, JobObjectExtendedLimitInformation, &li, sizeof(li))) {
+        LOG("DeepSeek: SetInformationJobObject failed");
+        CloseHandle(g_deepseek_job);
+        g_deepseek_job = NULL;
+    }
+}
+
 // hidden != 0: background preload (--start-hidden + SW_HIDE, silent on error).
 // hidden == 0: the user pressed the hotkey, so a missing exe is worth a message.
 static void DeepSeekLaunch(int hidden)
 {
     TCHAR path[MAX_PATH], dir[MAX_PATH], msg[MAX_PATH+160];
+    SHELLEXECUTEINFO sei;
     if (!DeepSeekExePath(path, ARR_SZ(path))) {
         LOG("DeepSeek: pake-deepseek.exe not found");
         if (hidden) // do not bother the user while preloading at startup
@@ -332,8 +356,26 @@ static void DeepSeekLaunch(int hidden)
     lstrcpy_s(dir, ARR_SZ(dir), path);
     PathRemoveFileSpecL(dir);
     LOG("DeepSeek: launching");
-    ShellExecute(g_hwnd, TEXT("open"), path, hidden? DEEPSEEK_HIDDEN_ARG: NULL, dir
-                , hidden? SW_HIDE: SW_SHOWNORMAL);
+    mem00(&sei, sizeof(sei));
+    sei.cbSize = sizeof(sei);
+    sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_FLAG_NO_UI;
+    sei.hwnd = g_hwnd;
+    sei.lpVerb = TEXT("open");
+    sei.lpFile = path;
+    sei.lpParameters = hidden? DEEPSEEK_HIDDEN_ARG: NULL;
+    sei.lpDirectory = dir;
+    sei.nShow = hidden? SW_HIDE: SW_SHOWNORMAL;
+    if (!ShellExecuteEx(&sei)) {
+        LOG("DeepSeek: ShellExecuteEx failed");
+        return;
+    }
+    if (sei.hProcess) {
+        DeepSeekJobInit();
+        if (g_deepseek_job
+        && !AssignProcessToJobObject(g_deepseek_job, sei.hProcess))
+            LOG("DeepSeek: AssignProcessToJobObject failed");
+        CloseHandle(sei.hProcess);
+    }
 }
 
 // Toggle semantics: a shown window is folded away, anything else is summoned.
@@ -388,19 +430,25 @@ static void DeepSeekShutdown(void)
     HWND hwnd = DeepSeekFindWindow();
     DWORD pid = 0;
     HANDLE proc;
-    if (!hwnd)
-        return;
-    GetWindowThreadProcessId(hwnd, &pid);
-    if (!pid)
-        return;
-    proc = OpenProcess(PROCESS_TERMINATE, FALSE, pid);
-    if (!proc) {
-        LOG("DeepSeek: OpenProcess failed");
-        return;
+    if (hwnd) {
+        GetWindowThreadProcessId(hwnd, &pid);
+        if (pid) {
+            proc = OpenProcess(PROCESS_TERMINATE, FALSE, pid);
+            if (proc) {
+                if (!TerminateProcess(proc, 0))
+                    LOG("DeepSeek: TerminateProcess failed");
+                CloseHandle(proc);
+            } else {
+                // 典型原因是权限不一致（pake 由提权实例拉起）：交给下面的 job 兜底。
+                LOG("DeepSeek: OpenProcess failed");
+            }
+        }
     }
-    if (!TerminateProcess(proc, 0))
-        LOG("DeepSeek: TerminateProcess failed");
-    CloseHandle(proc);
+    // 关掉 job 句柄，成员进程即被系统终止（含 AltSnap 崩溃 / 被强杀的情形）。
+    if (g_deepseek_job) {
+        CloseHandle(g_deepseek_job);
+        g_deepseek_job = NULL;
+    }
 }
 
 // Tray entry: jump straight to this action's shortcut row in the config
